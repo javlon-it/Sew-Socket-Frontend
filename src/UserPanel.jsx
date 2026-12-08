@@ -33,7 +33,7 @@ export default function UserPanel({ user, onLogout }) {
 
   // Ulangan user ID si orqali o'z xonasiga kiradi.
   useEffect(() => {
-    const socket = io({ auth: { userId: user.userId } });
+    const socket = io(import.meta.env.VITE_API_URL || undefined, { auth: { userId: user.userId } });
     socketRef.current = socket;
     socket.on("connect", () => setConnected(true));
     socket.on("disconnect", () => setConnected(false));
