@@ -31,9 +31,8 @@ export default function UserPanel({ user, onLogout }) {
   selectedRef.current = selected;
   const [sending, setSending] = useState(false);
 
-  // Ulangan user ID si orqali o'z xonasiga kiradi.
   useEffect(() => {
-    const socket = io(import.meta.env.VITE_API_URL || undefined, { auth: { userId: user.userId } });
+    const socket = io(import.meta.env.VITE_API_URL || undefined, { auth: { token: user.token } });
     socketRef.current = socket;
     socket.on("connect", () => setConnected(true));
     socket.on("disconnect", () => setConnected(false));
@@ -45,13 +44,13 @@ export default function UserPanel({ user, onLogout }) {
       if (isCurrentChat) setMessages(current => addMessages(current, [message]));
     });
     return () => { socket.disconnect(); socketRef.current = null; };
-  }, [user.userId]);
+  }, [user.userId, user.token]);
 
   useEffect(() => {
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const data = await request('/user/all', { signal: controller.signal });
+        const data = await request('/user/all', { signal: controller.signal, token: user.token });
         if (!Array.isArray(data)) throw new Error('Foydalanuvchilar ro‘yxati noto‘g‘ri formatda.');
         setUsers(data.filter(item => item._id !== user.userId && item.username.toLowerCase().includes(search.trim().toLowerCase())));
         setUsersError('');
@@ -60,7 +59,7 @@ export default function UserPanel({ user, onLogout }) {
       }
     }, 250);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [search, user.userId]);
+  }, [search, user.userId, user.token]);
 
   useEffect(() => {
     setMessages([]);
@@ -69,15 +68,16 @@ export default function UserPanel({ user, onLogout }) {
     if (!selected) return;
     const controller = new AbortController();
     setLoading(true);
-    request(`/messages/${encodeURIComponent(selected._id)}?userId=${encodeURIComponent(user.userId)}`, { signal: controller.signal })
+    request(`/messages/${encodeURIComponent(selected._id)}`, { signal: controller.signal, token: user.token })
       .then(data => {
+        if (controller.signal.aborted) return;
         if (!Array.isArray(data)) throw new Error('Xabarlar ro‘yxati noto‘g‘ri formatda.');
         setMessages(current => addMessages(current, data));
       })
       .catch(error => { if (!controller.signal.aborted) setChatError(error.message); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [selected?._id, user.userId]);
+  }, [selected?._id, user.token]);
 
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
 
@@ -98,30 +98,20 @@ export default function UserPanel({ user, onLogout }) {
     const message = text.trim();
     if (!message || !selected || sending) return;
     if (!socketRef.current?.connected) {
-      setChatError("Backendga ulanmagan. Backend 8000 portda ishlayotganini tekshiring.");
+      setChatError('Chat serveriga ulanib bo‘lmadi.');
       return;
     }
     const receiverId = selected._id;
     setSending(true);
     setChatError('');
-    socketRef.current.timeout(10000).emit("message", { senderId: user.userId, receiverId, message }, async (error, response) => {
-      if (error || response?.error) {
-        setChatError(response?.error || "Javob kelmadi. Xabar tarixini tekshiring.");
-        setSending(false);
-        return;
-      }
-      try {
-        const history = await request(`/messages/${encodeURIComponent(receiverId)}?userId=${encodeURIComponent(user.userId)}`);
-        if (!Array.isArray(history)) throw new Error('Xabarlar ro‘yxati noto‘g‘ri formatda.');
-        if (selectedRef.current?._id === receiverId) {
-          setMessages(current => addMessages(current, history));
-        }
+    socketRef.current.timeout(10000).emit('message', { receiverId, message }, (error, response) => {
+      if (!error && response?.data) {
+        if (selectedRef.current?._id === receiverId) setMessages(current => addMessages(current, [response.data]));
         setText(current => current.trim() === message ? '' : current);
-      } catch (historyError) {
-        setChatError(historyError.message);
-      } finally {
-        setSending(false);
+      } else if (selectedRef.current?._id === receiverId) {
+        setChatError(response?.error || 'Javob kelmadi. Xabar tarixini tekshiring.');
       }
+      setSending(false);
     });
   }
 

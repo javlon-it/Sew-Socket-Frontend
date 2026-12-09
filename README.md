@@ -1,6 +1,6 @@
 # Yaqin — shaxsiy chat frontendi
 
-React, Vite va Socket.IO client yordamida yozilgan o‘quv loyihasi. Backend qo‘shni `../backend` papkasida joylashgan. Foydalanuvchilar ro‘yxati serverdan olinadi.
+React, Vite va Socket.IO client yordamida yozilgan o‘quv loyihasi. Ikkala repo bitta papkaga klonlansa, backend qo‘shni `../Sew-Socket-Backend` papkasida joylashadi.
 
 ## Ishga tushirish
 
@@ -8,7 +8,7 @@ React, Vite va Socket.IO client yordamida yozilgan o‘quv loyihasi. Backend qo�
 2. Terminalda ushbu papkaga kiring va `npm install`, keyin `npm run dev` buyrug‘ini bajaring.
 3. Terminal ko‘rsatgan manzilni oching (odatda http://localhost:5173).
 4. Backendni http://localhost:8000 manzilida ishga tushiring. Vite `/api` va `/socket.io` so‘rovlarini shu portga yo‘naltiradi.
-5. Backenddagi hisob bilan kiring. Admin `+` tugmasi orqali foydalanuvchi qo‘shishi mumkin. Ikki hisobni alohida brauzer yoki maxfiy oynalarda sinang.
+5. Mavjud hisob bilan kiring yoki **Ro‘yxatdan o‘tish** tugmasi orqali yangi hisob oching. Hisob yaratilgach, chat avtomatik ochiladi. Ikki hisobni alohida brauzer yoki maxfiy oynalarda sinang.
 
 Boshqa server uchun `vite.config.js` ichidagi ikkala proxy manzilini o‘zgartiring va Vite serverini qayta ishga tushiring.
 
@@ -16,10 +16,11 @@ Boshqa server uchun `vite.config.js` ichidagi ikkala proxy manzilini o‘zgartir
 
 ID lar satr, javoblar JSON formatida. HTTP xato javobi ixtiyoriy `{ "message": "..." }` bo‘lishi mumkin.
 
-- `POST /login`: `{ "username": "ali", "password": "..." }` → `{ "userId": "id", "username": "ali", "role": "admin" }`. Admin tugmasi `role` aynan `admin` bo‘lsa ko‘rinadi.
-- `POST /user/create`: `{ "username": "...", "password": "..." }`; muvaffaqiyat uchun HTTP 201.
-- `GET /user/all`: → `[{ "_id": "id", "username": "ali", "role": "user" }]`. Qidiruv frontendda shu ro‘yxatdan qilinadi.
-- `GET /messages/:receiverId?userId=:userId`: → `[{ "_id": "id", "senderId": "id", "receiverId": "id", "message": "Salom", "createdAt": "2026-01-01T12:00:00Z" }]`.
-- Socket.IO `message` hodisasi `{ "senderId": "id", "receiverId": "id", "message": "Salom" }` yuboradi; backend javobidan keyin frontend xabarlar tarixini yangilaydi.
+- `POST /register` va `POST /login`: `{ "username": "ali", "password": "..." }` → `{ "userId", "username", "role", "token", "expiresAt" }`. Registratsiyada rol `user` bo‘ladi.
+- `POST /user/create`: admin paneldan hisob yaratish. Muvaffaqiyat uchun HTTP `201`.
+- `POST /user/change-password`: admin panelda joriy va yangi parol bilan parolni almashtirish. Muvaffaqiyatda yangi sessiya qaytadi.
+- `GET /user/all`: foydalanuvchilar ro‘yxati. Qidiruv frontendda shu ro‘yxatdan qilinadi.
+- `GET /messages/:receiverId`: joriy foydalanuvchining ko‘rsatilgan odam bilan yozishmalari.
+- Socket.IO ulanishida `auth: { token }` yuboriladi. `message` hodisasi `{ "receiverId": "id", "message": "Salom" }` yuboradi.
 
-`src/api.js` HTTP so‘rovlari, `src/App.jsx` kirish va panel tanlash, `src/AdminPanel.jsx` admin panel, `src/UserPanel.jsx` chat va Socket.IO, `src/style.css` esa responsive ko‘rinish uchun. Sessiya o‘quv maqsadida `sessionStorage`da saqlanadi; haqiqiy loyihada kirish xavfsizligini alohida loyihalang.
+Himoyalangan HTTP so‘rovlarga `src/api.js` sessiya tokenini qo‘shadi. Sessiya `sessionStorage`da saqlanadi va chiqishda yoki token muddati tugaganda tozalanadi.
